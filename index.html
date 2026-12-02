@@ -176,6 +176,9 @@
       <span class="font-bold text-base tracking-tight" x-text="config.labNombre || 'DentalLab'"></span>
     </div>
     <div class="flex items-center gap-2">
+      <button x-show="googleUser && config.sheetId" @click="cargarDesdeGoogleSheets(true)" :disabled="sincronizando" class="bg-slate-800 active:scale-95 text-emerald-400 border border-slate-700 text-xs font-semibold px-2.5 py-1.5 rounded-lg flex items-center gap-1.5" title="Actualizar datos desde Google Sheets">
+        <i class="fa-solid fa-rotate" :class="sincronizando ? 'fa-spin' : ''"></i>
+      </button>
       <button @click="abrirNuevoTrabajo()" class="bg-blue-600 active:scale-95 text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow">
         <i class="fa-solid fa-plus"></i>
         <span>Cargar</span>
@@ -204,6 +207,13 @@
           <button @click="iniciarSesionGoogle()" class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold text-xs px-3.5 py-2 rounded-xl shadow-sm flex items-center gap-2 transition">
             <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" class="w-4 h-4" alt="google">
             <span>Iniciar Sesión con Google</span>
+          </button>
+        </template>
+
+        <template x-if="googleUser && config.sheetId">
+          <button @click="cargarDesdeGoogleSheets(true)" :disabled="sincronizando" class="bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 font-semibold text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 transition" title="Traer últimos datos desde Google Sheets">
+            <i class="fa-solid fa-rotate" :class="sincronizando ? 'fa-spin' : ''"></i>
+            <span x-text="sincronizando ? 'Sincronizando...' : 'Sincronizar'"></span>
           </button>
         </template>
 
@@ -722,6 +732,39 @@
             </div>
           </div>
 
+          <div>
+            <h5 class="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-2">2. Pagos / Entregas Descontadas en el Mes</h5>
+            <template x-if="resumenActual.pagos && resumenActual.pagos.length > 0">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs border border-emerald-200 rounded-lg overflow-hidden">
+                  <thead class="bg-emerald-50 text-emerald-800 font-semibold border-b border-emerald-200">
+                    <tr>
+                      <th class="p-2.5">Fecha</th>
+                      <th class="p-2.5">Medio de Pago</th>
+                      <th class="p-2.5">Detalle / Nota</th>
+                      <th class="p-2.5 text-right">Monto Descontado</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-emerald-100">
+                    <template x-for="p in resumenActual.pagos" :key="p.id">
+                      <tr class="hover:bg-emerald-50/40">
+                        <td class="p-2.5 text-slate-600" x-text="p.fecha"></td>
+                        <td class="p-2.5 font-semibold text-emerald-800" x-text="p.medio || 'Efectivo / Transferencia'"></td>
+                        <td class="p-2.5 text-slate-500" x-text="p.nota || 'Pago a cuenta'"></td>
+                        <td class="p-2.5 text-right font-mono font-bold text-emerald-700" x-text="'- ' + formatoMoneda(p.monto)"></td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </template>
+            <template x-if="!resumenActual.pagos || resumenActual.pagos.length === 0">
+              <div class="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-500 italic">
+                No se registraron pagos en este período.
+              </div>
+            </template>
+          </div>
+
           <div class="p-5 bg-slate-900 text-white rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div class="space-y-1 text-xs">
               <div class="flex gap-4">
@@ -862,12 +905,35 @@
               </div>
             </div>
 
-            <div x-show="config.sheetId" class="p-3 bg-emerald-50 text-emerald-900 border border-emerald-200 rounded-xl flex items-center justify-between text-xs">
-              <span class="flex items-center gap-2">
-                <i class="fa-solid fa-check-circle text-emerald-600"></i>
-                <span>Hoja vinculada: <strong class="font-mono" x-text="config.sheetId.substring(0, 16) + '...'"></strong></span>
-              </span>
-              <a :href="config.sheetUrl" target="_blank" class="text-blue-600 hover:underline font-bold text-[11px]">Abrir en Google Drive ↗</a>
+            <div x-show="config.sheetId" class="space-y-3">
+              <div class="p-3 bg-emerald-50 text-emerald-900 border border-emerald-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="flex items-center gap-2">
+                  <i class="fa-solid fa-check-circle text-emerald-600"></i>
+                  <span>Hoja vinculada: <strong class="font-mono" x-text="config.sheetId.substring(0, 16) + '...'"></strong></span>
+                </span>
+                <div class="flex items-center gap-3">
+                  <button @click="cargarDesdeGoogleSheets(true)" :disabled="sincronizando" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-rotate" :class="sincronizando ? 'fa-spin' : ''"></i>
+                    <span x-text="sincronizando ? 'Cargando...' : 'Traer Datos del Sheet'"></span>
+                  </button>
+                  <a :href="config.sheetUrl" target="_blank" class="text-blue-600 hover:underline font-bold text-[11px]">Abrir en Drive ↗</a>
+                </div>
+              </div>
+
+              <div class="p-3 bg-blue-50/70 border border-blue-200 rounded-xl space-y-2 text-xs">
+                <div class="font-bold text-blue-900 flex items-center gap-1.5">
+                  <i class="fa-solid fa-mobile-screen-button text-blue-600"></i>
+                  <span>Link directo para abrir en el Celular (ya vinculado):</span>
+                </div>
+                <p class="text-[11px] text-blue-800/80">Copiá este link y abrilo en tu celular (o mandátelo por WhatsApp). Solo tenés que iniciar sesión con tu mismo Google y se cargan todos tus datos automáticamente.</p>
+                <div class="flex gap-2">
+                  <input type="text" readonly :value="obtenerLinkCelular()" class="flex-1 px-2.5 py-1.5 bg-white border border-blue-200 rounded-lg font-mono text-[11px] text-slate-700">
+                  <button @click="copiarLinkCelular()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-3 py-1.5 rounded-lg shrink-0 flex items-center gap-1">
+                    <i class="fa-regular fa-copy"></i>
+                    <span>Copiar</span>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1397,6 +1463,7 @@
         googleUser: null,
         tokenClient: null,
         accessToken: null,
+        sincronizando: false,
 
         modalNuevoTrabajo: false,
         modalComprobante: false,
@@ -1471,7 +1538,7 @@
         pacienteForm: { id: null, nombre: '', telefono: '', email: '', notas: '', odontologos: [] },
         cobroForm: { clienteNombre: '', monto: 0, fecha: new Date().toISOString().split('T')[0], medio: 'Transferencia Bancaria', nota: '' },
         comprobanteActual: { comprobanteNro: '', fecha: '', clienteNombre: '', items: [], total: 0 },
-        resumenFiltro: { clienteNombre: '', mes: '11' },
+        resumenFiltro: { clienteNombre: '', mes: String(new Date().getMonth() + 1).padStart(2, '0') },
         resumenActual: { clienteNombre: '', items: [], pagos: [], totalFacturado: 0, totalPagado: 0, saldoFinal: 0 },
         itemPrecioForm: { index: null, nombre: '', categoria: '', precio: 0 },
 
@@ -1503,6 +1570,15 @@
               console.error("Error al restaurar datos:", e);
             }
           }
+          // Si viene ?sheet=ID o #sheet=ID en el enlace (ej: acceso directo o celular), vincularlo automáticamente
+          const urlParams = new URLSearchParams(window.location.search);
+          const hashMatch = (window.location.hash || '').match(/sheet=([a-zA-Z0-9-_]+)/);
+          const sheetParam = urlParams.get('sheet') || (hashMatch ? hashMatch[1] : null);
+          if (sheetParam && sheetParam.length > 15) {
+            this.config.sheetId = sheetParam.trim();
+            this.config.sheetUrl = `https://docs.google.com/spreadsheets/d/${this.config.sheetId}/edit`;
+          }
+
           if (this.clientesActivos.length > 0) {
             this.resumenFiltro.clienteNombre = this.clientesActivos[0].nombre;
           } else if (this.clientes.length > 0) {
@@ -1510,6 +1586,10 @@
           }
 
           this.guardarStorage();
+
+          if (this.accessToken && this.config.sheetId) {
+            this.cargarDesdeGoogleSheets(false);
+          }
 
           const checkGIS = setInterval(() => {
             if (window.google && window.google.accounts && window.google.accounts.oauth2) {
@@ -1755,6 +1835,9 @@
           }
           this.guardarStorage();
           this.modalPaciente = false;
+          if (this.accessToken && this.config.sheetId) {
+            this.sincronizarPacientesEnSheet();
+          }
         },
 
         obtenerHistorialPaciente(nombrePaciente) {
@@ -1865,6 +1948,9 @@
             if (resp.ok) {
               this.googleUser = await resp.json();
               this.guardarStorage();
+              if (this.config.sheetId) {
+                await this.cargarDesdeGoogleSheets(false);
+              }
               alert(`✅ ¡Bienvenido ${this.googleUser.name}! Sesión iniciada.`);
             }
           } catch (e) {
@@ -1904,7 +1990,8 @@
             this.guardarStorage();
 
             await this.prepararEstructuraSheet(id, sheetData);
-            alert(`✅ ¡Hoja privada "${sheetData.properties.title}" vinculada y preparada con éxito!`);
+            await this.cargarDesdeGoogleSheets(false);
+            alert(`✅ ¡Hoja privada "${sheetData.properties.title}" vinculada y sincronizada con éxito!`);
           } catch (e) {
             alert("Error de conexión: " + e.message);
           }
@@ -2028,6 +2115,211 @@
             });
           } catch (e) {
             console.error("Error al sincronizar pago con Sheets:", e);
+          }
+        },
+
+        async sincronizarPacientesEnSheet() {
+          if (!this.accessToken || !this.config.sheetId) return;
+          try {
+            const filas = this.pacientes.map(p => [
+              p.nombre || '',
+              (p.odontologos || []).join(', '),
+              p.telefono || '',
+              p.email || '',
+              p.notas || ''
+            ]);
+            await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${this.config.sheetId}/values/Pacientes!A2:E1000:clear`, {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${this.accessToken}`, 'Content-Type': 'application/json' }
+            });
+            if (filas.length > 0) {
+              await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${this.config.sheetId}/values/Pacientes!A2:E?valueInputOption=USER_ENTERED`, {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${this.accessToken}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ values: filas })
+              });
+            }
+          } catch (e) {
+            console.error("Error al sincronizar pacientes con Sheets:", e);
+          }
+        },
+
+        parsearNumeroSheet(val) {
+          if (typeof val === 'number') return val;
+          if (!val) return 0;
+          let s = String(val).trim().replace(/[^\d.,-]/g, '');
+          if (!s) return 0;
+          // Formato argentino: 35.000,50 -> 35000.50
+          if (s.includes(',') && s.includes('.')) {
+            s = s.replace(/\./g, '').replace(',', '.');
+          } else if (s.includes(',')) {
+            s = s.replace(',', '.');
+          } else if ((s.match(/\./g) || []).length > 1) {
+            s = s.replace(/\./g, '');
+          }
+          const n = Number(s);
+          return isNaN(n) ? 0 : n;
+        },
+
+        async cargarDesdeGoogleSheets(mostrarAlerta = false) {
+          if (!this.accessToken || !this.config.sheetId) {
+            if (mostrarAlerta) alert("Iniciá sesión con Google y vinculá tu hoja primero.");
+            return;
+          }
+          this.sincronizando = true;
+          try {
+            const ranges = [
+              'Odontologos!A2:H1000',
+              'Trabajos!A2:J2000',
+              'Pagos!A2:E1000',
+              'Pacientes!A2:E1000'
+            ].map(r => `ranges=${encodeURIComponent(r)}`).join('&');
+
+            const resp = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${this.config.sheetId}/values:batchGet?${ranges}`, {
+              headers: { Authorization: `Bearer ${this.accessToken}` }
+            });
+
+            if (resp.status === 401) {
+              this.accessToken = null;
+              this.guardarStorage();
+              if (mostrarAlerta) alert("Tu sesión de Google expiró. Volvé a hacer clic en 'Iniciar Sesión con Google' para sincronizar.");
+              return;
+            }
+
+            if (!resp.ok) {
+              const err = await resp.json().catch(() => ({}));
+              throw new Error(err.error?.message || `Error HTTP ${resp.status}`);
+            }
+
+            const data = await resp.json();
+            const vr = data.valueRanges || [];
+            const rowsOdo = (vr[0] && vr[0].values) || [];
+            const rowsTrab = (vr[1] && vr[1].values) || [];
+            const rowsPagos = (vr[2] && vr[2].values) || [];
+            const rowsPac = (vr[3] && vr[3].values) || [];
+
+            if (rowsOdo.length > 0) {
+              this.clientes = rowsOdo
+                .filter(r => r[1] && String(r[1]).trim() !== '')
+                .map((r, idx) => ({
+                  id: this.parsearNumeroSheet(r[0]) || (Date.now() + idx),
+                  nombre: String(r[1] || '').trim(),
+                  domicilio: String(r[2] || '').trim(),
+                  localidad: String(r[3] || 'La Plata').trim(),
+                  telefono: String(r[4] || '').trim(),
+                  estado: String(r[5] || 'Activo').trim() || 'Activo',
+                  fechaAlta: String(r[6] || '').trim(),
+                  notas: String(r[7] || '').trim()
+                }));
+            }
+
+            if (rowsTrab.length > 0) {
+              const mapaTrabajos = new Map();
+              let maxNro = 0;
+              rowsTrab.forEach((r, idx) => {
+                const nro = String(r[0] || '').trim();
+                const cliente = String(r[2] || '').trim();
+                if (!nro || !cliente) return;
+
+                const numParte = parseInt(nro.replace(/\D/g, ''), 10);
+                if (!isNaN(numParte) && numParte > maxNro) maxNro = numParte;
+
+                if (!mapaTrabajos.has(nro)) {
+                  mapaTrabajos.set(nro, {
+                    id: Date.now() + idx,
+                    comprobanteNro: nro,
+                    fecha: String(r[1] || '').trim(),
+                    clienteNombre: cliente,
+                    enviadoCalendar: false,
+                    notas: String(r[9] || '').trim(),
+                    items: [],
+                    total: 0
+                  });
+                }
+                const trab = mapaTrabajos.get(nro);
+                const cant = this.parsearNumeroSheet(r[6]) || 1;
+                const unit = this.parsearNumeroSheet(r[7]);
+                const sub = this.parsearNumeroSheet(r[8]) || (cant * unit);
+                trab.items.push({
+                  paciente: String(r[3] || '').trim(),
+                  color: String(r[4] || 'A2').trim() || 'A2',
+                  servicio: String(r[5] || '').trim(),
+                  cantidad: cant,
+                  precioUnitario: unit,
+                  precioTotal: sub
+                });
+                trab.total += sub;
+              });
+
+              const listaTrab = Array.from(mapaTrabajos.values()).reverse();
+              if (listaTrab.length > 0) {
+                this.trabajos = listaTrab;
+                if (maxNro >= (this.config.siguienteNumero || 0)) {
+                  this.config.siguienteNumero = maxNro + 1;
+                }
+              }
+            }
+
+            if (rowsPagos.length > 0) {
+              this.pagos = rowsPagos
+                .filter(r => r[1] && String(r[1]).trim() !== '')
+                .map((r, idx) => ({
+                  id: Date.now() + 10000 + idx,
+                  fecha: String(r[0] || '').trim(),
+                  clienteNombre: String(r[1] || '').trim(),
+                  monto: this.parsearNumeroSheet(r[2]),
+                  medio: String(r[3] || 'Efectivo').trim(),
+                  nota: String(r[4] || '').trim()
+                }))
+                .reverse();
+            }
+
+            if (rowsPac.length > 0) {
+              this.pacientes = rowsPac
+                .filter(r => r[0] && String(r[0]).trim() !== '')
+                .map((r, idx) => ({
+                  id: Date.now() + 20000 + idx,
+                  nombre: String(r[0] || '').trim(),
+                  odontologos: String(r[1] || '').split(',').map(s => s.trim()).filter(Boolean),
+                  telefono: String(r[2] || '').trim(),
+                  email: String(r[3] || '').trim(),
+                  notas: String(r[4] || '').trim()
+                }));
+            }
+
+            if (!this.resumenFiltro.clienteNombre && this.clientesActivos.length > 0) {
+              this.resumenFiltro.clienteNombre = this.clientesActivos[0].nombre;
+            }
+            if (this.resumenActual && this.resumenActual.clienteNombre) {
+              this.cargarResumenMensual();
+            }
+
+            this.guardarStorage();
+            if (mostrarAlerta) {
+              alert(`✅ Datos sincronizados desde Google Sheets:\n• ${this.trabajos.length} boletas\n• ${this.pagos.length} pagos\n• ${this.clientes.length} odontólogos\n• ${this.pacientes.length} pacientes`);
+            }
+          } catch (e) {
+            console.error("Error al leer desde Google Sheets:", e);
+            if (mostrarAlerta) alert("Error al sincronizar desde Google Sheets: " + e.message);
+          } finally {
+            this.sincronizando = false;
+          }
+        },
+
+        obtenerLinkCelular() {
+          if (!this.config.sheetId) return '';
+          const base = `${window.location.origin}${window.location.pathname}`;
+          return `${base}?sheet=${this.config.sheetId}`;
+        },
+
+        async copiarLinkCelular() {
+          const link = this.obtenerLinkCelular();
+          if (!link) return;
+          try {
+            await navigator.clipboard.writeText(link);
+            alert("✅ Link copiado. Pegalo en tu WhatsApp para abrirlo directo en el celular.");
+          } catch (e) {
+            prompt("Copiá este link para abrir en tu celular:", link);
           }
         },
 
@@ -2184,6 +2476,7 @@
 
           if (this.accessToken && this.config.sheetId) {
             this.sincronizarTrabajoEnSheet(nuevoObj);
+            this.sincronizarPacientesEnSheet();
           }
           if (this.accessToken && nuevoObj.enviadoCalendar) {
             this.agendarEnCalendarDirecto(nuevoObj);
@@ -2284,12 +2577,23 @@
           const cliObj = this.clientes.find(c => c.nombre === this.resumenActual.clienteNombre);
           const tel = cliObj?.telefono ? cliObj.telefono.replace(/\D/g, '') : '';
           let lineas = this.resumenActual.items.map(i => `• ${i.fecha} - ${i.servicio} (Pac: ${i.paciente} | Color: ${i.color || 'A2'}) -> ${this.formatoMoneda(i.precioTotal)}`).join('\n');
+          if (!lineas) lineas = '• Sin trabajos registrados en el período';
+
+          let bloquePagos = '';
+          if (this.resumenActual.pagos && this.resumenActual.pagos.length > 0) {
+            const lineasPagos = this.resumenActual.pagos
+              .map(p => `• ${p.fecha} - Pago (${p.medio || 'Efectivo'})${p.nota ? ` - ${p.nota}` : ''} -> -${this.formatoMoneda(p.monto)}`)
+              .join('\n');
+            bloquePagos = `\n*Pagos / Entregas Descontadas:*\n${lineasPagos}\n`;
+          }
+
           let texto = `*Resumen de Trabajos - ${nombreMes(this.resumenFiltro.mes)}*\n` +
                       `*Laboratorio Dental:* ${this.config.labNombre}\n` +
                       `*Cliente:* ${this.resumenActual.clienteNombre}\n\n` +
-                      `*Detalle:*\n${lineas}\n\n` +
+                      `*Detalle de Trabajos:*\n${lineas}\n` +
+                      `${bloquePagos}\n` +
                       `*Total Facturado:* ${this.formatoMoneda(this.resumenActual.totalFacturado)}\n` +
-                      `*Pagos Realizados:* ${this.formatoMoneda(this.resumenActual.totalPagado)}\n` +
+                      `*Pagos Realizados:* -${this.formatoMoneda(this.resumenActual.totalPagado)}\n` +
                       `*SALDO TOTAL A TRANSFERIR: ${this.formatoMoneda(this.resumenActual.saldoFinal)}*\n\n` +
                       `Datos para transferir:\n*Alias/CBU:* ${this.config.labAlias || 'Solicitar por privado'}\n\n¡Muchas gracias!`;
 
